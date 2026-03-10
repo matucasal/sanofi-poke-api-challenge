@@ -1,66 +1,52 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from "next/link";
+import { PokemonList } from "@/components/pokemon-list";
+import { getPokemonListPage } from "@/lib/services/pokemon.service";
 
-export default function Home() {
+type HomePageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function parsePageNumber(input: string | string[] | undefined): number {
+  if (!input || Array.isArray(input)) {
+    return 1;
+  }
+
+  const parsed = Number.parseInt(input, 10);
+  return Number.isNaN(parsed) || parsed < 1 ? 1 : parsed;
+}
+
+export default async function Home({ searchParams }: HomePageProps) {
+  const params = await searchParams;
+  const page = parsePageNumber(params.page);
+  const search = typeof params.search === "string" ? params.search.trim().toLowerCase() : "";
+  const data = await getPokemonListPage(page, undefined, search);
+
+  const hasPrevious = data.page > 1;
+  const hasNext = data.page < data.totalPages;
+  const baseParams = new URLSearchParams();
+
+  if (search) {
+    baseParams.set("search", search);
+  }
+
+  const buildPageHref = (nextPage: number) => {
+    const pageParams = new URLSearchParams(baseParams);
+    pageParams.set("page", String(nextPage));
+    return `/?${pageParams.toString()}`;
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="container">
+      <h1>Pokemon Explorer</h1>
+      <PokemonList data={data} searchTerm={search} />
+
+      <nav className="pagination" aria-label="Pagination">
+        {hasPrevious ? <Link href={buildPageHref(data.page - 1)}>Previous</Link> : <span>Previous</span>}
+        <span>
+          Page {data.page} of {data.totalPages}
+        </span>
+        {hasNext ? <Link href={buildPageHref(data.page + 1)}>Next</Link> : <span>Next</span>}
+      </nav>
+    </main>
   );
 }
